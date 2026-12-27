@@ -28,7 +28,7 @@ export function InstallModal({
       aria-modal="true"
       aria-label="Installer Archives Secrètes"
     >
-      <div className="archival-card w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 pb-safe max-h-[90dvh] overflow-y-auto panel-reveal">
+      <div className="archival-card w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 pb-safe max-h-[90dvh] overflow-y-auto overscroll-contain panel-reveal">
         <div className="flex items-start justify-between gap-3 mb-3">
           <div>
             <p className="font-mono-label text-[11px] uppercase tracking-[0.14em] text-[var(--accent)]">

@@ -21,6 +21,10 @@ import {
   saveStorageState,
 } from './utils/storage';
 
+type WindowWithInstallPrompt = Window & {
+  __deferredInstallPrompt?: BeforeInstallPromptEvent | null;
+};
+
 export function App() {
   const [storage, setStorage] = useState<AppStorageState>(() => loadStorageState());
   const [activeCaseId, setActiveCaseId] = useState<string | null>(null);
@@ -30,7 +34,10 @@ export function App() {
   const [showInstallModal, setShowInstallModal] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(() => isSoundEnabled());
   const [deferredPrompt, setDeferredPrompt] =
-    useState<BeforeInstallPromptEvent | null>(null);
+    useState<BeforeInstallPromptEvent | null>(() => {
+      if (typeof window === 'undefined') return null;
+      return (window as WindowWithInstallPrompt).__deferredInstallPrompt ?? null;
+    });
   const [isStandalone, setIsStandalone] = useState(false);
   const [newlyEarnedBadgeIds, setNewlyEarnedBadgeIds] = useState<string[]>([]);
 
@@ -40,25 +47,40 @@ export function App() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const win = window as WindowWithInstallPrompt;
     const standalone =
       window.matchMedia('(display-mode: standalone)').matches ||
       Boolean((window.navigator as unknown as { standalone?: boolean }).standalone);
     setIsStandalone(standalone);
 
+    if (win.__deferredInstallPrompt) {
+      setDeferredPrompt(win.__deferredInstallPrompt);
+    }
+
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
+      const promptEvent = e as BeforeInstallPromptEvent;
+      win.__deferredInstallPrompt = promptEvent;
+      setDeferredPrompt(promptEvent);
+    };
+    const onEarlyPromptReady = () => {
+      if (win.__deferredInstallPrompt) {
+        setDeferredPrompt(win.__deferredInstallPrompt);
+      }
     };
     const onAppInstalled = () => {
       setIsStandalone(true);
+      win.__deferredInstallPrompt = null;
       setDeferredPrompt(null);
       setShowInstallModal(false);
     };
 
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('pwa-install-available', onEarlyPromptReady);
     window.addEventListener('appinstalled', onAppInstalled);
     return () => {
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('pwa-install-available', onEarlyPromptReady);
       window.removeEventListener('appinstalled', onAppInstalled);
     };
   }, []);
@@ -176,7 +198,16 @@ export function App() {
     if (outcome === 'accepted') {
       setIsStandalone(true);
     }
+    (window as WindowWithInstallPrompt).__deferredInstallPrompt = null;
     setDeferredPrompt(null);
+  };
+
+  const handleQuickInstall = () => {
+    if (deferredPrompt) {
+      void handleTriggerInstall();
+    } else {
+      setShowInstallModal(true);
+    }
   };
 
   const placeholderProfile: PlayerProfile = activeProfile ?? {
@@ -229,9 +260,11 @@ export function App() {
             profile={placeholderProfile}
             soundEnabled={soundEnabled}
             isStandalone={isStandalone}
+            canOneTapInstall={Boolean(deferredPrompt)}
             onToggleSound={handleToggleSound}
             onOpenProfileModal={() => setShowProfileModal(true)}
             onOpenInstallModal={() => setShowInstallModal(true)}
+            onQuickInstall={handleQuickInstall}
             onOpenCase={(caseFile) => {
               if (!activeProfile) {
                 setShowProfileModal(true);

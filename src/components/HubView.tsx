@@ -56,9 +56,11 @@ interface HubViewProps {
   profile: PlayerProfile;
   soundEnabled: boolean;
   isStandalone: boolean;
+  canOneTapInstall: boolean;
   onToggleSound: () => void;
   onOpenProfileModal: () => void;
   onOpenInstallModal: () => void;
+  onQuickInstall: () => void;
   onOpenCase: (caseFile: CaseFile) => void;
 }
 
@@ -67,9 +69,11 @@ export function HubView({
   profile,
   soundEnabled,
   isStandalone,
+  canOneTapInstall,
   onToggleSound,
   onOpenProfileModal,
   onOpenInstallModal,
+  onQuickInstall,
   onOpenCase,
 }: HubViewProps) {
   const [universeFilter, setUniverseFilter] = useState<'all' | UniverseId>('all');
@@ -109,24 +113,24 @@ export function HubView({
               <SealIconGlyph icon={profile.sealIcon} className="w-4 h-4" />
             </span>
             <span className="text-left leading-tight">
-              <span className="block text-sm font-semibold text-[var(--text-primary)] max-w-[120px] truncate">
+              <span className="block text-sm font-semibold text-[var(--text-primary)] max-w-[92px] sm:max-w-[120px] truncate">
                 {profile.name}
               </span>
-              <span className="block font-mono-label text-[10px] text-[var(--accent)]">
+              <span className="block font-mono-label text-[10px] text-[var(--accent)] max-w-[92px] sm:max-w-none truncate">
                 {rank}
               </span>
             </span>
           </button>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               id="open-badges-btn"
               onClick={() => setShowBadges(true)}
               aria-label="Badges et récompenses"
-              className="min-h-[44px] px-3 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-[var(--border-subtle)] flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)]"
+              className="min-h-[42px] px-2.5 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-[var(--border-subtle)] flex items-center gap-1 text-xs font-medium text-[var(--text-primary)] shrink-0"
             >
-              <Award className="w-4 h-4 text-[var(--accent)]" />
+              <Award className="w-4 h-4 text-[var(--accent)] shrink-0" />
               <span className="font-mono-label">
                 {earnedBadgeIds.length}/{BADGE_DEFS.length}
               </span>
@@ -136,11 +140,12 @@ export function HubView({
               <button
                 type="button"
                 id="open-install-btn"
-                onClick={onOpenInstallModal}
+                onClick={onQuickInstall}
                 aria-label="Installer l’application"
-                className="w-11 h-11 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--accent)]"
+                className="min-h-[42px] px-2.5 sm:px-3 rounded-full bg-[var(--accent-soft)] hover:bg-[var(--accent)]/25 border border-[var(--border-strong)] flex items-center gap-1 text-xs font-semibold text-[var(--accent)] shrink-0"
               >
-                <Download className="w-4 h-4" />
+                <Download className="w-4 h-4 shrink-0" />
+                <span>Installer</span>
               </button>
             )}
 
@@ -148,7 +153,7 @@ export function HubView({
               type="button"
               onClick={onToggleSound}
               aria-label={soundEnabled ? 'Couper les sons' : 'Activer les sons'}
-              className="w-11 h-11 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-secondary)]"
+              className="w-10 h-10 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-secondary)] shrink-0"
             >
               {soundEnabled ? (
                 <Volume2 className="w-4 h-4" />
@@ -162,7 +167,7 @@ export function HubView({
 
       <main className="max-w-5xl mx-auto px-4 pt-6 pb-10 space-y-7">
         {/* Hero Masthead */}
-        <section className="space-y-2.5">
+        <section className="space-y-3">
           <p className="font-mono-label text-[11px] uppercase tracking-[0.18em] text-[var(--accent)]">
             Salle des Archives · {solvedCount}/9 Dossiers Classés · {totalStars}/27 ★
           </p>
@@ -174,6 +179,33 @@ export function HubView({
             et brise les alibis par contradiction. Chaque enquête mêle vraie science et
             ambiance de tes séries cultes.
           </p>
+
+          {!isStandalone && (
+            <div className="pt-1 flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                id="hero-install-btn"
+                onClick={onQuickInstall}
+                className="min-h-[48px] px-5 rounded-xl wax-seal-btn text-sm font-bold flex items-center justify-center gap-2"
+              >
+                <Download className="w-4 h-4 shrink-0" />
+                Installer l’application
+              </button>
+              {canOneTapInstall ? (
+                <button
+                  type="button"
+                  onClick={onOpenInstallModal}
+                  className="min-h-[44px] px-3 rounded-xl text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] underline underline-offset-4"
+                >
+                  Comment installer ?
+                </button>
+              ) : (
+                <span className="text-xs text-[var(--text-muted)]">
+                  iPhone &amp; Android · Jouable hors-ligne
+                </span>
+              )}
+            </div>
+          )}
         </section>
 
         {/* Universe Showcase Cards (filters) */}
@@ -396,7 +428,7 @@ export function HubView({
             </div>
             <button
               type="button"
-              onClick={onOpenInstallModal}
+              onClick={onQuickInstall}
               className="min-h-[44px] px-4 rounded-xl bg-[var(--accent)] text-[var(--accent-ink)] text-xs font-bold shrink-0"
             >
               Installer
@@ -413,7 +445,7 @@ export function HubView({
           aria-modal="true"
           aria-label="Tableau des badges"
         >
-          <div className="archival-card w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-5 pb-safe max-h-[85dvh] overflow-y-auto panel-reveal">
+          <div className="archival-card w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-5 pb-safe max-h-[85dvh] overflow-y-auto overscroll-contain panel-reveal">
             <div className="flex items-start justify-between gap-3 mb-4">
               <div>
                 <p className="font-mono-label text-[11px] uppercase tracking-[0.14em] text-[var(--accent)]">

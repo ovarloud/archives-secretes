@@ -1280,7 +1280,7 @@ export function CaseWorkspace({
           aria-modal="true"
           aria-label={selectedClue.title}
         >
-          <div className="paper-sheet w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-5 pb-safe max-h-[88dvh] overflow-y-auto panel-reveal space-y-4">
+          <div className="paper-sheet w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-5 pb-safe max-h-[88dvh] overflow-y-auto overscroll-contain panel-reveal space-y-4">
             <div className="flex items-start justify-between gap-3 border-b border-black/15 pb-3">
               <div>
                 <p className="font-mono-label text-[11px] font-bold uppercase tracking-wider text-[#8a2432]">
@@ -1352,7 +1352,7 @@ export function CaseWorkspace({
           aria-modal="true"
           aria-label="Opposer une preuve"
         >
-          <div className="archival-card w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-5 pb-safe max-h-[88dvh] overflow-y-auto panel-reveal space-y-4">
+          <div className="archival-card w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-5 pb-safe max-h-[88dvh] overflow-y-auto overscroll-contain panel-reveal space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="font-mono-label text-[11px] uppercase tracking-[0.14em] text-[#ea6875]">
