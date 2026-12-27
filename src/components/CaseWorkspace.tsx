@@ -990,7 +990,7 @@ export function CaseWorkspace({
 
                               {/* Animated red thread SVG connector */}
                               <svg
-                                className="w-8 h-6 shrink-0 hidden xs:block sm:block"
+                                className="w-6 sm:w-9 h-6 shrink-0 block"
                                 viewBox="0 0 32 24"
                                 aria-hidden="true"
                               >
