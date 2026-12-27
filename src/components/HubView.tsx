@@ -6,6 +6,7 @@ import {
   Download,
   FlaskConical,
   Moon,
+  Music,
   Radio,
   Shield,
   Star,
@@ -55,9 +56,11 @@ interface HubViewProps {
   allCases: CaseFile[];
   profile: PlayerProfile;
   soundEnabled: boolean;
+  ambienceEnabled: boolean;
   isStandalone: boolean;
   canOneTapInstall: boolean;
   onToggleSound: () => void;
+  onToggleAmbience: () => void;
   onOpenProfileModal: () => void;
   onOpenInstallModal: () => void;
   onQuickInstall: () => void;
@@ -68,9 +71,11 @@ export function HubView({
   allCases,
   profile,
   soundEnabled,
+  ambienceEnabled,
   isStandalone,
   canOneTapInstall,
   onToggleSound,
+  onToggleAmbience,
   onOpenProfileModal,
   onOpenInstallModal,
   onQuickInstall,
@@ -99,38 +104,38 @@ export function HubView({
     <div className="min-h-dvh pb-safe">
       {/* Compact archival header */}
       <header className="sticky top-0 z-30 bg-[#12100e]/90 backdrop-blur-md border-b border-[var(--border-subtle)] pt-safe">
-        <div className="max-w-5xl mx-auto px-4 pb-3 flex items-center justify-between gap-2">
+        <div className="max-w-5xl mx-auto px-3 sm:px-4 pb-3 flex items-center justify-between gap-1.5 sm:gap-2">
           <button
             type="button"
             id="open-profile-btn"
             onClick={onOpenProfileModal}
-            className="flex items-center gap-2.5 min-h-[44px] pr-3 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-[var(--border-subtle)] transition-colors"
+            className="flex items-center gap-2 min-h-[42px] pr-2.5 sm:pr-3 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-[var(--border-subtle)] transition-colors min-w-0 shrink"
           >
             <span
-              className="w-9 h-9 rounded-full flex items-center justify-center text-[#fbf5ef] shrink-0"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-[#fbf5ef] shrink-0"
               style={{ backgroundColor: profile.sealColor }}
             >
               <SealIconGlyph icon={profile.sealIcon} className="w-4 h-4" />
             </span>
-            <span className="text-left leading-tight">
-              <span className="block text-sm font-semibold text-[var(--text-primary)] max-w-[92px] sm:max-w-[120px] truncate">
+            <span className="text-left leading-tight min-w-0">
+              <span className="block text-xs sm:text-sm font-semibold text-[var(--text-primary)] max-w-[82px] sm:max-w-[120px] truncate">
                 {profile.name}
               </span>
-              <span className="block font-mono-label text-[10px] text-[var(--accent)] max-w-[92px] sm:max-w-none truncate">
+              <span className="block font-mono-label text-[9px] sm:text-[10px] text-[var(--accent)] max-w-[82px] sm:max-w-none truncate">
                 {rank}
               </span>
             </span>
           </button>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button
               type="button"
               id="open-badges-btn"
               onClick={() => setShowBadges(true)}
               aria-label="Badges et récompenses"
-              className="min-h-[42px] px-2.5 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-[var(--border-subtle)] flex items-center gap-1 text-xs font-medium text-[var(--text-primary)] shrink-0"
+              className="min-h-[38px] sm:min-h-[42px] px-2 sm:px-2.5 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-[var(--border-subtle)] flex items-center gap-1 text-[11px] sm:text-xs font-medium text-[var(--text-primary)] shrink-0"
             >
-              <Award className="w-4 h-4 text-[var(--accent)] shrink-0" />
+              <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--accent)] shrink-0" />
               <span className="font-mono-label">
                 {earnedBadgeIds.length}/{BADGE_DEFS.length}
               </span>
@@ -142,18 +147,34 @@ export function HubView({
                 id="open-install-btn"
                 onClick={onQuickInstall}
                 aria-label="Installer l’application"
-                className="min-h-[42px] px-2.5 sm:px-3 rounded-full bg-[var(--accent-soft)] hover:bg-[var(--accent)]/25 border border-[var(--border-strong)] flex items-center gap-1 text-xs font-semibold text-[var(--accent)] shrink-0"
+                title="Installer l’application"
+                className="min-h-[38px] sm:min-h-[42px] min-w-[38px] px-2 sm:px-3 rounded-full bg-[var(--accent-soft)] hover:bg-[var(--accent)]/25 border border-[var(--border-strong)] flex items-center justify-center gap-1 text-xs font-semibold text-[var(--accent)] shrink-0"
               >
                 <Download className="w-4 h-4 shrink-0" />
-                <span>Installer</span>
+                <span className="hidden sm:inline">Installer</span>
               </button>
             )}
 
             <button
               type="button"
+              id="hub-ambience-btn"
+              onClick={onToggleAmbience}
+              aria-label={ambienceEnabled ? 'Couper l’ambiance' : 'Activer l’ambiance'}
+              title={ambienceEnabled ? 'Ambiance activée' : 'Ambiance coupée'}
+              className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+                ambienceEnabled
+                  ? 'bg-[var(--accent-soft)] border-[var(--border-strong)] text-[var(--accent)]'
+                  : 'bg-white/[0.04] border-[var(--border-subtle)] text-[var(--text-muted)]'
+              }`}
+            >
+              <Music className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
               onClick={onToggleSound}
               aria-label={soundEnabled ? 'Couper les sons' : 'Activer les sons'}
-              className="w-10 h-10 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-secondary)] shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-secondary)] shrink-0"
             >
               {soundEnabled ? (
                 <Volume2 className="w-4 h-4" />

@@ -1,21 +1,22 @@
 import {
   AlertTriangle,
   ArrowLeft,
+  Camera,
   CheckCircle2,
-  Clock,
   FileText,
   FlaskConical,
-  FolderOpen,
   Gavel,
   Grid3X3,
   Lightbulb,
   Lock,
-  MapPin,
+  Mic,
+  Music,
   Network,
   Pin,
   Search,
   Sparkles,
   Users,
+  Video,
   Volume2,
   VolumeX,
   X,
@@ -38,8 +39,9 @@ import {
   evaluateAccusation,
   evaluateContradiction,
   getAccusationQuestions,
+  getDiscoveredClues,
   getLockedClueCount,
-  getVisibleClues,
+  getUndiscoveredHotspotCount,
 } from '../utils/gameEngine';
 import {
   playContradiction,
@@ -48,7 +50,10 @@ import {
   playPinClick,
   playStampSolved,
 } from '../utils/sound';
+import { CaseIntroOverlay } from './CaseIntroOverlay';
+import { InteractiveEvidenceViewer } from './InteractiveEvidenceViewer';
 import { ResolutionView } from './ResolutionView';
+import { SceneExplorer } from './SceneExplorer';
 import { SuspectPortrait } from './SuspectPortrait';
 
 type WorkspaceTab = 'briefing' | 'clues' | 'suspects' | 'board' | 'accuse';
@@ -57,9 +62,12 @@ interface CaseWorkspaceProps {
   caseFile: CaseFile;
   progress: CaseProgress;
   soundEnabled: boolean;
+  ambienceEnabled: boolean;
   nextCase?: CaseFile;
   newlyEarnedBadgeIds: string[];
   onToggleSound: () => void;
+  onToggleAmbience: () => void;
+  onEnterScene: () => void;
   onUpdateProgress: (updater: (prev: CaseProgress) => CaseProgress) => void;
   onCaseSolved: (stars: number) => void;
   onBackToHub: () => void;
@@ -89,9 +97,12 @@ export function CaseWorkspace({
   caseFile,
   progress,
   soundEnabled,
+  ambienceEnabled,
   nextCase,
   newlyEarnedBadgeIds,
   onToggleSound,
+  onToggleAmbience,
+  onEnterScene,
   onUpdateProgress,
   onCaseSolved,
   onBackToHub,
@@ -99,6 +110,13 @@ export function CaseWorkspace({
   onReplayCase,
 }: CaseWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('briefing');
+  const [showIntro, setShowIntro] = useState(
+    () =>
+      !progress.solvedAt &&
+      progress.discoveredClueIds.length === 0 &&
+      progress.readClueIds.length === 0 &&
+      progress.foundContradictionIds.length === 0,
+  );
   const [showResolution, setShowResolution] = useState(Boolean(progress.solvedAt));
   const [selectedClue, setSelectedClue] = useState<Clue | null>(null);
   const [selectedSuspectId, setSelectedSuspectId] = useState<string | null>(null);
@@ -119,8 +137,12 @@ export function CaseWorkspace({
 
   const universe = UNIVERSE_MAP[caseFile.universeId];
   const visibleClues = useMemo(
-    () => getVisibleClues(caseFile, progress.foundContradictionIds),
-    [caseFile, progress.foundContradictionIds],
+    () => getDiscoveredClues(caseFile, progress),
+    [caseFile, progress],
+  );
+  const undiscoveredRoomCount = useMemo(
+    () => getUndiscoveredHotspotCount(caseFile, progress),
+    [caseFile, progress],
   );
   const lockedClueCount = getLockedClueCount(
     caseFile,
@@ -135,10 +157,22 @@ export function CaseWorkspace({
     [caseFile],
   );
 
-  // Sync resolution view if replaying
   useEffect(() => {
     setShowResolution(Boolean(progress.solvedAt));
   }, [caseFile.id, progress.solvedAt]);
+
+  useEffect(() => {
+    setShowIntro(
+      !progress.solvedAt &&
+        progress.discoveredClueIds.length === 0 &&
+        progress.readClueIds.length === 0 &&
+        progress.foundContradictionIds.length === 0,
+    );
+    setSelectedClue(null);
+    setSelectedSuspectId(null);
+    setActiveTab('briefing');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caseFile.id]);
 
   const handleTabChange = (tab: WorkspaceTab) => {
     playPinClick();
@@ -150,10 +184,18 @@ export function CaseWorkspace({
   const handleOpenClue = (clue: Clue) => {
     playFolderOpen();
     setSelectedClue(clue);
-    if (!progress.readClueIds.includes(clue.id)) {
+    if (
+      !progress.readClueIds.includes(clue.id) ||
+      !progress.discoveredClueIds.includes(clue.id)
+    ) {
       onUpdateProgress((prev) => ({
         ...prev,
-        readClueIds: [...prev.readClueIds, clue.id],
+        discoveredClueIds: prev.discoveredClueIds.includes(clue.id)
+          ? prev.discoveredClueIds
+          : [...prev.discoveredClueIds, clue.id],
+        readClueIds: prev.readClueIds.includes(clue.id)
+          ? prev.readClueIds
+          : [...prev.readClueIds, clue.id],
       }));
     }
     setJustUnlockedClueIds((prev) => prev.filter((id) => id !== clue.id));
@@ -312,6 +354,16 @@ export function CaseWorkspace({
 
   return (
     <div className="min-h-dvh">
+      {showIntro && (
+        <CaseIntroOverlay
+          caseFile={caseFile}
+          onEnter={() => {
+            setShowIntro(false);
+            onEnterScene();
+          }}
+        />
+      )}
+
       {/* Top sticky case bar */}
       <header className="sticky top-0 z-30 bg-[var(--bg-desk)]/92 backdrop-blur-md border-b border-[var(--border-subtle)] pt-safe">
         <div className="max-w-4xl mx-auto px-3 pb-2.5 flex items-center justify-between gap-2">
@@ -319,7 +371,7 @@ export function CaseWorkspace({
             type="button"
             id="back-to-hub-btn"
             onClick={onBackToHub}
-            className="w-11 h-11 rounded-full bg-white/[0.05] hover:bg-white/[0.1] flex items-center justify-center text-[var(--text-primary)] shrink-0"
+            className="w-10 h-10 rounded-full bg-white/[0.05] hover:bg-white/[0.1] flex items-center justify-center text-[var(--text-primary)] shrink-0"
             aria-label="Retour aux Archives"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -336,7 +388,7 @@ export function CaseWorkspace({
 
           <div className="flex items-center gap-1.5 shrink-0">
             <div
-              className="min-h-[38px] px-2.5 rounded-full bg-[var(--crimson-soft)] border border-[var(--crimson)]/45 flex items-center gap-1 font-mono-label text-xs font-bold text-[#f5b4bc]"
+              className="min-h-[36px] px-2 rounded-full bg-[var(--crimson-soft)] border border-[var(--crimson)]/45 flex items-center gap-1 font-mono-label text-[11px] font-bold text-[#f5b4bc]"
               title="Contradictions découvertes"
             >
               <Zap className="w-3.5 h-3.5 text-[#ea6875]" />
@@ -344,9 +396,22 @@ export function CaseWorkspace({
             </div>
             <button
               type="button"
+              id="case-ambience-btn"
+              onClick={onToggleAmbience}
+              aria-label={ambienceEnabled ? 'Couper l’ambiance' : 'Activer l’ambiance'}
+              className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors ${
+                ambienceEnabled
+                  ? 'bg-[var(--accent-soft)] border-[var(--border-strong)] text-[var(--accent)]'
+                  : 'bg-white/[0.05] border-transparent text-[var(--text-muted)]'
+              }`}
+            >
+              <Music className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
               onClick={onToggleSound}
               aria-label={soundEnabled ? 'Couper les sons' : 'Activer les sons'}
-              className="w-10 h-10 rounded-full bg-white/[0.05] hover:bg-white/[0.1] flex items-center justify-center text-[var(--text-secondary)]"
+              className="w-9 h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.1] flex items-center justify-center text-[var(--text-secondary)]"
             >
               {soundEnabled ? (
                 <Volume2 className="w-4 h-4" />
@@ -370,12 +435,13 @@ export function CaseWorkspace({
           onReplay={() => {
             onReplayCase();
             setShowResolution(false);
+            setShowIntro(true);
             setActiveTab('briefing');
           }}
         />
       ) : (
         <main className="max-w-4xl mx-auto px-4 pt-5 pb-nav-safe">
-          {/* TAB 1 — BRIEFING & HINTS */}
+          {/* TAB 1 — INTERACTIVE SCENE & BRIEFING */}
           {activeTab === 'briefing' && (
             <div className="space-y-5 panel-reveal">
               {progress.solvedAt && (
@@ -393,58 +459,51 @@ export function CaseWorkspace({
                 </div>
               )}
 
-              {/* Banner illustration */}
-              <div className="relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] min-h-[168px] sm:min-h-[200px] flex flex-col justify-end p-4 sm:p-5">
-                <img
-                  src={universe.artworkPath}
-                  alt=""
-                  aria-hidden="true"
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-                <div
-                  className="absolute inset-0"
-                  style={{
-                    background:
-                      'linear-gradient(180deg, rgba(14,12,10,0.28) 0%, rgba(14,12,10,0.72) 48%, rgba(14,12,10,0.95) 100%)',
-                  }}
-                />
-                <div className="relative z-10 pt-10 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono-label text-[#e8dfcb]">
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="w-3 h-3 text-[var(--accent)] shrink-0" />
-                      {caseFile.location}
-                    </span>
-                    <span>·</span>
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-[var(--accent)] shrink-0" />
-                      {caseFile.era}
-                    </span>
-                  </div>
-                  <h1 className="font-display text-xl sm:text-3xl font-bold text-[#f7f2e7] leading-snug">
-                    {caseFile.mysteryQuestion}
-                  </h1>
-                </div>
+              <div className="space-y-1">
+                <p className="font-mono-label text-[10px] uppercase tracking-[0.14em] text-[var(--accent)]">
+                  {caseFile.location} · {caseFile.discipline}
+                </p>
+                <h1 className="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] leading-snug">
+                  {caseFile.mysteryQuestion}
+                </h1>
               </div>
 
-              {/* Sealed Dossier Narrative Sheet */}
-              <section className="paper-sheet rounded-xl p-5 space-y-3">
-                <div className="flex items-center justify-between gap-2 border-b border-black/15 pb-2">
-                  <span className="font-mono-label text-[11px] uppercase tracking-[0.14em] paper-sheet-muted">
-                    Briefing · {caseFile.discipline}
+              {/* Interactive Room Photo + Cluedo Floor Plan */}
+              <SceneExplorer
+                caseFile={caseFile}
+                discoveredClueIds={[
+                  ...progress.discoveredClueIds,
+                  ...progress.readClueIds,
+                ]}
+                brokenSuspectIds={brokenSuspectIds}
+                onInspectClue={(clue) => handleOpenClue(clue)}
+                onJumpToSuspect={(suspectId) => {
+                  setSelectedSuspectId(suspectId);
+                  setActiveTab('suspects');
+                }}
+              />
+
+              {/* Compact Briefing Dossier Sheet */}
+              <details className="paper-sheet rounded-xl p-4 group" open={visibleClues.length === 0}>
+                <summary className="list-none flex items-center justify-between gap-2 cursor-pointer">
+                  <span className="font-mono-label text-[11px] font-bold uppercase tracking-[0.14em] paper-sheet-muted">
+                    Notes du dossier · Lire l’intrigue
                   </span>
                   <span className="rubber-stamp text-[9px] text-[#8a2432]">
                     CONFIDENTIEL
                   </span>
+                </summary>
+                <div className="mt-3 pt-3 border-t border-black/15 space-y-2.5">
+                  {caseFile.briefing.map((para, i) => (
+                    <p key={i} className="text-sm leading-relaxed">
+                      {para}
+                    </p>
+                  ))}
+                  <div className="pt-2 border-t border-black/10 text-xs paper-sheet-muted font-medium">
+                    <strong>Scène observée :</strong> {caseFile.sceneSummary}
+                  </div>
                 </div>
-                {caseFile.briefing.map((para, i) => (
-                  <p key={i} className="text-sm leading-relaxed">
-                    {para}
-                  </p>
-                ))}
-                <div className="pt-2 border-t border-black/10 text-xs paper-sheet-muted font-medium">
-                  <strong>Scène observée :</strong> {caseFile.sceneSummary}
-                </div>
-              </section>
+              </details>
 
               {/* Progress Checklist */}
               <section className="archival-card rounded-xl p-4 space-y-3">
@@ -458,10 +517,10 @@ export function CaseWorkspace({
                     className="rounded-lg bg-white/[0.04] hover:bg-white/[0.08] p-3 border border-[var(--border-subtle)]"
                   >
                     <div className="font-mono-label text-lg font-bold text-[var(--text-primary)]">
-                      {progress.readClueIds.length}/{visibleClues.length}
+                      {visibleClues.length}/{caseFile.clues.length}
                     </div>
                     <div className="text-[11px] text-[var(--text-secondary)]">
-                      Indices lus
+                      Indices trouvés
                     </div>
                   </button>
                   <button
@@ -493,11 +552,11 @@ export function CaseWorkspace({
 
                 <button
                   type="button"
-                  onClick={() => handleTabChange('clues')}
-                  className="w-full min-h-[48px] rounded-xl bg-[var(--accent)] text-[var(--accent-ink)] font-bold text-sm flex items-center justify-center gap-2"
+                  onClick={() => handleTabChange('suspects')}
+                  className="w-full min-h-[46px] rounded-xl bg-[var(--accent)] text-[var(--accent-ink)] font-bold text-sm flex items-center justify-center gap-2"
                 >
-                  <Search className="w-4 h-4" />
-                  Inspecter les pièces à conviction
+                  <Users className="w-4 h-4" />
+                  Interroger les suspects
                 </button>
               </section>
 
@@ -558,14 +617,39 @@ export function CaseWorkspace({
                     Bureau des Indices
                   </h2>
                   <p className="text-xs text-[var(--text-secondary)]">
-                    Lis chaque pièce et épingle les faits clés qui serviront à piéger
-                    les menteurs.
+                    Chaque objet trouvé sur la scène s’archive ici. Ouvre les bandes
+                    audio, vidéos et expériences labo !
                   </p>
                 </div>
                 <span className="font-mono-label text-xs text-[var(--accent)] shrink-0">
                   {visibleClues.length}/{caseFile.clues.length}
                 </span>
               </div>
+
+              {undiscoveredRoomCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleTabChange('briefing')}
+                  className="w-full archival-card rounded-xl p-3.5 border border-dashed border-[var(--border-strong)] flex items-center justify-between gap-3 text-left hover:bg-white/[0.04]"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-10 h-10 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                      <Camera className="w-5 h-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[var(--text-primary)]">
+                        {undiscoveredRoomCount} objet{undiscoveredRoomCount > 1 ? 's' : ''} encore caché{undiscoveredRoomCount > 1 ? 's' : ''} dans la pièce
+                      </p>
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        Touche ici pour explorer la photo et récolter toutes les preuves.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-xs font-mono-label text-[var(--accent)] shrink-0">
+                    Fouiller →
+                  </span>
+                </button>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {visibleClues.map((clue) => {
@@ -591,6 +675,21 @@ export function CaseWorkspace({
                             {clue.code} · {ClueTypeLabel(clue.type)}
                           </span>
                           <div className="flex items-center gap-1.5">
+                            {clue.media?.kind === 'audio' && (
+                              <span className="px-1.5 py-0.5 rounded bg-[#1f1914] text-[#f5d07a] font-mono-label text-[9px] font-bold inline-flex items-center gap-0.5">
+                                <Mic className="w-2.5 h-2.5" /> Audio
+                              </span>
+                            )}
+                            {clue.media?.kind === 'video' && (
+                              <span className="px-1.5 py-0.5 rounded bg-[#1f1914] text-[#9eeae3] font-mono-label text-[9px] font-bold inline-flex items-center gap-0.5">
+                                <Video className="w-2.5 h-2.5" /> Vidéo
+                              </span>
+                            )}
+                            {clue.media?.kind === 'lab' && (
+                              <span className="px-1.5 py-0.5 rounded bg-[#8a2432] text-[#fff8f0] font-mono-label text-[9px] font-bold inline-flex items-center gap-0.5">
+                                <FlaskConical className="w-2.5 h-2.5" /> Labo
+                              </span>
+                            )}
                             {isNew && (
                               <span className="px-1.5 py-0.5 rounded bg-[#a62639] text-[#fff8f0] font-mono-label text-[9px] font-bold">
                                 NOUVEAU
@@ -1234,12 +1333,19 @@ export function CaseWorkspace({
           <div className="max-w-4xl mx-auto grid grid-cols-5">
             {(
               [
-                { id: 'briefing', label: 'Dossier', icon: FolderOpen },
+                {
+                  id: 'briefing',
+                  label: 'Scène',
+                  icon: Search,
+                  badge: undiscoveredRoomCount > 0 ? undiscoveredRoomCount : undefined,
+                  badgeColor: 'bg-[var(--accent)] text-[var(--accent-ink)]',
+                },
                 {
                   id: 'clues',
                   label: 'Indices',
                   icon: FileText,
                   badge: unreadCount > 0 ? unreadCount : undefined,
+                  badgeColor: 'bg-[#a62639] text-white',
                 },
                 { id: 'suspects', label: 'Suspects', icon: Users },
                 { id: 'board', label: 'Tableau', icon: Network },
@@ -1261,7 +1367,11 @@ export function CaseWorkspace({
                   <Icon className="w-5 h-5" />
                   <span>{item.label}</span>
                   {'badge' in item && item.badge !== undefined && (
-                    <span className="absolute top-1.5 right-[calc(50%-18px)] min-w-[16px] h-4 px-1 rounded-full bg-[#a62639] text-white text-[9px] font-mono-label flex items-center justify-center">
+                    <span
+                      className={`absolute top-1.5 right-[calc(50%-18px)] min-w-[16px] h-4 px-1 rounded-full text-[9px] font-mono-label font-bold flex items-center justify-center ${
+                        'badgeColor' in item ? item.badgeColor : 'bg-[#a62639] text-white'
+                      }`}
+                    >
                       {item.badge}
                     </span>
                   )}
@@ -1272,7 +1382,7 @@ export function CaseWorkspace({
         </nav>
       )}
 
-      {/* Clue Paper Reader Modal */}
+      {/* Clue Paper Reader & Multimedia Modal */}
       {selectedClue && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/78 p-0 sm:p-4"
@@ -1280,7 +1390,7 @@ export function CaseWorkspace({
           aria-modal="true"
           aria-label={selectedClue.title}
         >
-          <div className="paper-sheet w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-5 pb-safe max-h-[88dvh] overflow-y-auto overscroll-contain panel-reveal space-y-4">
+          <div className="paper-sheet w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-5 pb-safe max-h-[90dvh] overflow-y-auto overscroll-contain panel-reveal space-y-4">
             <div className="flex items-start justify-between gap-3 border-b border-black/15 pb-3">
               <div>
                 <p className="font-mono-label text-[11px] font-bold uppercase tracking-wider text-[#8a2432]">
@@ -1295,6 +1405,7 @@ export function CaseWorkspace({
               </div>
               <button
                 type="button"
+                id="close-clue-modal-btn"
                 onClick={() => setSelectedClue(null)}
                 aria-label="Fermer la pièce"
                 className="w-10 h-10 rounded-full bg-black/10 hover:bg-black/15 flex items-center justify-center shrink-0"
@@ -1302,6 +1413,10 @@ export function CaseWorkspace({
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {selectedClue.media && (
+              <InteractiveEvidenceViewer media={selectedClue.media} />
+            )}
 
             <div className="text-sm leading-relaxed whitespace-pre-line">
               {selectedClue.content}
@@ -1386,6 +1501,20 @@ export function CaseWorkspace({
                   {wrongFeedback}
                 </p>
               </div>
+            )}
+
+            {undiscoveredRoomCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setConfrontTarget(null);
+                  setActiveTab('briefing');
+                }}
+                className="w-full rounded-xl p-2.5 bg-[var(--accent-soft)] border border-[var(--border-strong)] text-xs font-semibold text-[var(--accent)] flex items-center justify-center gap-1.5"
+              >
+                <Camera className="w-4 h-4" />
+                Il reste {undiscoveredRoomCount} objet{undiscoveredRoomCount > 1 ? 's' : ''} à trouver dans la pièce
+              </button>
             )}
 
             <div className="space-y-2">

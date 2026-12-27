@@ -1,6 +1,6 @@
-import type { CaseFile } from '../../types/game';
+import type { BaseCaseFile } from '../../types/game';
 
-export const SECTOR83_CASES: CaseFile[] = [
+export const SECTOR83_CASES: BaseCaseFile[] = [
   {
     id: 's-01',
     code: 'S-01',

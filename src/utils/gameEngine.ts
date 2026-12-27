@@ -14,6 +14,7 @@ export function createEmptyProgress(caseId: string): CaseProgress {
   return {
     caseId,
     startedAt: Date.now(),
+    discoveredClueIds: [],
     readClueIds: [],
     pinnedClueIds: [],
     foundContradictionIds: [],
@@ -38,6 +39,36 @@ export function getVisibleClues(
       !clue.unlockedByContradictionId ||
       foundSet.has(clue.unlockedByContradictionId),
   );
+}
+
+export function getDiscoveredClues(
+  caseFile: CaseFile,
+  progress: Pick<CaseProgress, 'discoveredClueIds' | 'readClueIds' | 'foundContradictionIds'>,
+): Clue[] {
+  const foundSet = new Set(progress.foundContradictionIds ?? []);
+  const discoveredSet = new Set([
+    ...(progress.discoveredClueIds ?? []),
+    ...(progress.readClueIds ?? []),
+  ]);
+  return caseFile.clues.filter((clue) => {
+    if (clue.unlockedByContradictionId) {
+      return foundSet.has(clue.unlockedByContradictionId);
+    }
+    if (!clue.hotspot) return true;
+    return discoveredSet.has(clue.id);
+  });
+}
+
+export function getUndiscoveredHotspotCount(
+  caseFile: CaseFile,
+  progress: Pick<CaseProgress, 'discoveredClueIds' | 'readClueIds' | 'foundContradictionIds'>,
+): number {
+  const discoveredIds = new Set(
+    getDiscoveredClues(caseFile, progress).map((c) => c.id),
+  );
+  return caseFile.clues.filter(
+    (c) => !c.unlockedByContradictionId && c.hotspot && !discoveredIds.has(c.id),
+  ).length;
 }
 
 export function getLockedClueCount(

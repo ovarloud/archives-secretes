@@ -156,4 +156,126 @@ describe('Intégrité logique et structurelle des 9 enquêtes', () => {
       );
     }
   });
+
+  it('vérifie les scènes photo, hotspots, plans Cluedo et médias (audio, vidéo, labo) sur les 9 enquêtes', () => {
+    const sceneAssets = import.meta.glob('../../../public/scenes/*.webp');
+    const availableSceneFiles = new Set(
+      Object.keys(sceneAssets).map((p) => p.split('/').pop() ?? ''),
+    );
+
+    for (const c of ALL_CASES) {
+      // Scene WebP exists in public/scenes/
+      expect(
+        availableSceneFiles.has(`${c.id}.webp`),
+        `Image manquante: public/scenes/${c.id}.webp`,
+      ).toBe(true);
+      expect(c.sceneImagePath).toContain(`scenes/${c.id}.webp`);
+      expect(c.sceneMoodLine.length).toBeGreaterThan(20);
+
+      // Cluedo floor plan integrity
+      expect(c.floorPlan.rooms.length).toBeGreaterThanOrEqual(4);
+      const roomIds = new Set(c.floorPlan.rooms.map((r) => r.id));
+      const suspectIds = new Set(c.suspects.map((s) => s.id));
+      expect(c.floorPlan.placements.length).toBe(c.suspects.length);
+      for (const pl of c.floorPlan.placements) {
+        expect(roomIds.has(pl.roomId), `${c.code} pièce inconnue: ${pl.roomId}`).toBe(true);
+        expect(suspectIds.has(pl.suspectId), `${c.code} suspect inconnu: ${pl.suspectId}`).toBe(true);
+      }
+
+      // Hotspots on every non-locked clue with safe coordinates inside [5, 95]
+      for (const cl of c.clues.filter((x) => !x.unlockedByContradictionId)) {
+        expect(cl.hotspot, `${c.code}/${cl.id} hotspot manquant`).toBeDefined();
+        expect(cl.hotspot!.x).toBeGreaterThanOrEqual(5);
+        expect(cl.hotspot!.x).toBeLessThanOrEqual(95);
+        expect(cl.hotspot!.y).toBeGreaterThanOrEqual(5);
+        expect(cl.hotspot!.y).toBeLessThanOrEqual(95);
+      }
+
+      // At least 1 audio, 1 video, and 1 interactive lab per case
+      const kinds = new Set(c.clues.map((cl) => cl.media?.kind).filter(Boolean));
+      expect(kinds.has('audio'), `${c.code} manque un indice audio`).toBe(true);
+      expect(kinds.has('video'), `${c.code} manque un indice vidéo`).toBe(true);
+      expect(kinds.has('lab'), `${c.code} manque une expérience labo`).toBe(true);
+    }
+  });
+
+  it('garantit l’absence de chevauchement des repères et badges Loupe sur mobile (358×201)', () => {
+    const W = 358;
+    const H = 201;
+    const pinHalf = 14; // w-7 h-7 => 28x28px
+    const badgeW = 32;
+    const badgeH = 16;
+    const gap = 4; // mb-1 / mt-1
+
+    interface Box {
+      id: string;
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+    }
+
+    const overlaps = (a: Box, b: Box) =>
+      a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+
+    for (const c of ALL_CASES) {
+      const hsClues = c.clues.filter((cl) => !cl.unlockedByContradictionId && cl.hotspot);
+      const pinBoxes: Box[] = [];
+      const badgeBoxes: Box[] = [];
+
+      for (const cl of hsClues) {
+        const hs = cl.hotspot!;
+        const cx = (hs.x / 100) * W;
+        const cy = (hs.y / 100) * H;
+
+        pinBoxes.push({
+          id: cl.id,
+          x1: cx - pinHalf,
+          y1: cy - pinHalf,
+          x2: cx + pinHalf,
+          y2: cy + pinHalf,
+        });
+
+        // Match SceneExplorer.tsx horizontal alignment (right-0 / left-0 / centered)
+        let bx1: number;
+        let bx2: number;
+        if (hs.x > 72) {
+          bx2 = cx + pinHalf;
+          bx1 = bx2 - badgeW;
+        } else if (hs.x < 28) {
+          bx1 = cx - pinHalf;
+          bx2 = bx1 + badgeW;
+        } else {
+          bx1 = cx - badgeW / 2;
+          bx2 = cx + badgeW / 2;
+        }
+
+        // Match SceneExplorer.tsx vertical alignment (y < 20 below else above)
+        let by1: number;
+        let by2: number;
+        if (hs.y < 20) {
+          by1 = cy + pinHalf + gap;
+          by2 = by1 + badgeH;
+        } else {
+          by2 = cy - pinHalf - gap;
+          by1 = by2 - badgeH;
+        }
+
+        badgeBoxes.push({ id: cl.id, x1: bx1, y1: by1, x2: bx2, y2: by2 });
+      }
+
+      for (let i = 0; i < pinBoxes.length; i++) {
+        for (let j = i + 1; j < pinBoxes.length; j++) {
+          expect(
+            overlaps(pinBoxes[i], pinBoxes[j]),
+            `${c.code}: pins ${pinBoxes[i].id} et ${pinBoxes[j].id} se chevauchent`,
+          ).toBe(false);
+          expect(
+            overlaps(badgeBoxes[i], badgeBoxes[j]),
+            `${c.code}: badges Loupe ${badgeBoxes[i].id} et ${badgeBoxes[j].id} se chevauchent`,
+          ).toBe(false);
+        }
+      }
+    }
+  });
 });

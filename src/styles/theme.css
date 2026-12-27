@@ -359,12 +359,138 @@
   scrollbar-width: none;
 }
 
+/* Ambient particles & lighting overlay (GPU-friendly, never affects scroll) */
+.ambient-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.ambient-mote {
+  position: absolute;
+  bottom: -16px;
+  border-radius: 9999px;
+  opacity: 0;
+  animation-name: mote-float;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes mote-float {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.65;
+  }
+  72% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translate3d(18px, -108dvh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes hotspot-ping {
+  0% {
+    transform: translate(-50%, -50%) scale(0.85);
+    opacity: 0.85;
+  }
+  75%, 100% {
+    transform: translate(-50%, -50%) scale(1.95);
+    opacity: 0;
+  }
+}
+
+@keyframes reel-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes eq-bar {
+  0%, 100% { transform: scaleY(0.28); }
+  50% { transform: scaleY(1); }
+}
+
+@keyframes ken-burns {
+  from { transform: scale(1); }
+  to { transform: scale(1.08); }
+}
+
+@keyframes rec-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.25; }
+}
+
+@keyframes scan-sweep {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(300%); }
+}
+
+.hotspot-pulse::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  border: 2px solid currentColor;
+  animation: hotspot-ping 1.85s cubic-bezier(0, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
+.reel-spinning {
+  animation: reel-spin 2.4s linear infinite;
+}
+
+.eq-bar-anim {
+  transform-origin: bottom;
+  animation: eq-bar 0.7s ease-in-out infinite;
+}
+
+.ken-burns {
+  animation: ken-burns 9s ease-out forwards;
+}
+
+.rec-dot {
+  animation: rec-blink 1.1s steps(1, end) infinite;
+}
+
+.cctv-scanlines {
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.16) 0px,
+    rgba(0, 0, 0, 0.16) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+.cctv-sweep {
+  animation: scan-sweep 3.2s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .stamp-in,
   .contradiction-shake,
   .panel-reveal,
-  .thread-line {
+  .thread-line,
+  .ambient-mote,
+  .hotspot-pulse::after,
+  .reel-spinning,
+  .eq-bar-anim,
+  .ken-burns,
+  .rec-dot,
+  .cctv-sweep {
     animation: none !important;
+  }
+  .ambient-mote {
+    display: none;
   }
   * {
     transition-duration: 0.01ms !important;

@@ -2,12 +2,13 @@ import type { CaseFile, DifficultyLevel, UniverseId } from '../../types/game';
 import { ALCHEMISTS_CASES } from './alchemists';
 import { SECTOR83_CASES } from './sector83';
 import { MONNAIE_CASES } from './monnaie';
+import { enrichCaseWithVisuals } from './visualEnrichments';
 
 export const ALL_CASES: CaseFile[] = [
   ...ALCHEMISTS_CASES,
   ...SECTOR83_CASES,
   ...MONNAIE_CASES,
-];
+].map(enrichCaseWithVisuals);
 
 export function getCaseById(caseId: string): CaseFile | undefined {
   return ALL_CASES.find((c) => c.id === caseId);

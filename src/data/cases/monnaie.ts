@@ -1,6 +1,6 @@
-import type { CaseFile } from '../../types/game';
+import type { BaseCaseFile } from '../../types/game';
 
-export const MONNAIE_CASES: CaseFile[] = [
+export const MONNAIE_CASES: BaseCaseFile[] = [
   {
     id: 'm-01',
     code: 'M-01',

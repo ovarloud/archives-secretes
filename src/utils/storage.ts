@@ -84,5 +84,15 @@ export function getOrInitProgress(
   profile: PlayerProfile,
   caseId: string,
 ): CaseProgress {
-  return profile.progressByCase[caseId] ?? createEmptyProgress(caseId);
+  const existing = profile.progressByCase[caseId];
+  if (!existing) return createEmptyProgress(caseId);
+  if (!Array.isArray(existing.discoveredClueIds)) {
+    return {
+      ...existing,
+      discoveredClueIds: Array.isArray(existing.readClueIds)
+        ? [...existing.readClueIds]
+        : [],
+    };
+  }
+  return existing;
 }

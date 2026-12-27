@@ -7,12 +7,28 @@ import {
   createEmptyProgress,
   evaluateAccusation,
   evaluateContradiction,
+  getDiscoveredClues,
   getLockedClueCount,
   getPlayerRank,
+  getUndiscoveredHotspotCount,
   getVisibleClues,
 } from '../gameEngine';
 
 describe('Moteur de jeu (gameEngine)', () => {
+  it('gère la découverte d’objets sur la scène photo et la compatibilité des anciens profils', () => {
+    const m01 = getCaseById('m-01')!;
+    const fresh = createEmptyProgress('m-01');
+    expect(getDiscoveredClues(m01, fresh)).toHaveLength(0);
+    expect(getUndiscoveredHotspotCount(m01, fresh)).toBe(6);
+
+    const partial = { ...fresh, discoveredClueIds: ['m01_c1', 'm01_c5'] };
+    expect(getDiscoveredClues(m01, partial)).toHaveLength(2);
+    expect(getUndiscoveredHotspotCount(m01, partial)).toBe(4);
+
+    // Legacy progress where only readClueIds existed
+    const legacy = { ...fresh, discoveredClueIds: [], readClueIds: ['m01_c2'] };
+    expect(getDiscoveredClues(m01, legacy).map((c) => c.id)).toEqual(['m01_c2']);
+  });
   it('débloque correctement les indices après contradiction (A-02)', () => {
     const a02 = getCaseById('a-02')!;
     expect(getVisibleClues(a02, []).length).toBe(7);

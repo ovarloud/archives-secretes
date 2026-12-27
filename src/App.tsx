@@ -14,6 +14,13 @@ import {
   playFolderOpen,
   setSoundEnabled as persistSoundEnabled,
 } from './utils/sound';
+import { AmbientBackdrop } from './components/AmbientBackdrop';
+import {
+  isAmbienceEnabled,
+  setAmbienceEnabled as persistAmbienceEnabled,
+  startAmbience,
+  stopAmbience,
+} from './utils/ambience';
 import {
   createProfile,
   getOrInitProgress,
@@ -33,6 +40,8 @@ export function App() {
   );
   const [showInstallModal, setShowInstallModal] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(() => isSoundEnabled());
+  const [ambienceEnabled, setAmbienceEnabled] = useState(() => isAmbienceEnabled());
+  const [ambienceInteracted, setAmbienceInteracted] = useState(false);
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(() => {
       if (typeof window === 'undefined') return null;
@@ -82,6 +91,7 @@ export function App() {
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
       window.removeEventListener('pwa-install-available', onEarlyPromptReady);
       window.removeEventListener('appinstalled', onAppInstalled);
+      stopAmbience();
     };
   }, []);
 
@@ -92,10 +102,31 @@ export function App() {
   const activeCase = activeCaseId ? getCaseById(activeCaseId) : undefined;
   const activeUniverseTheme = activeCase?.universeId ?? 'hub';
 
+  useEffect(() => {
+    if (!ambienceInteracted) return;
+    if (ambienceEnabled) {
+      startAmbience(activeUniverseTheme);
+    } else {
+      stopAmbience();
+    }
+  }, [activeUniverseTheme, ambienceEnabled, ambienceInteracted]);
+
   const handleToggleSound = () => {
     const next = !soundEnabled;
     setSoundEnabled(next);
     persistSoundEnabled(next);
+  };
+
+  const handleToggleAmbience = () => {
+    const next = !ambienceEnabled;
+    setAmbienceEnabled(next);
+    persistAmbienceEnabled(next);
+    setAmbienceInteracted(true);
+    if (next) {
+      startAmbience(activeUniverseTheme);
+    } else {
+      stopAmbience();
+    }
   };
 
   const handleCreateProfile = (
@@ -221,15 +252,24 @@ export function App() {
 
   return (
     <div className="desk-shell" data-universe={activeUniverseTheme}>
+      <AmbientBackdrop theme={activeUniverseTheme} />
       <div className="desk-content">
         {activeCase && activeProfile ? (
           <CaseWorkspace
             caseFile={activeCase}
             progress={getOrInitProgress(activeProfile, activeCase.id)}
             soundEnabled={soundEnabled}
+            ambienceEnabled={ambienceEnabled}
             nextCase={getNextCase(activeCase.id)}
             newlyEarnedBadgeIds={newlyEarnedBadgeIds}
             onToggleSound={handleToggleSound}
+            onToggleAmbience={handleToggleAmbience}
+            onEnterScene={() => {
+              setAmbienceInteracted(true);
+              if (ambienceEnabled) {
+                startAmbience(activeCase.universeId);
+              }
+            }}
             onUpdateProgress={(updater) =>
               handleUpdateProgress(activeCase.id, updater)
             }
@@ -259,9 +299,11 @@ export function App() {
             allCases={ALL_CASES}
             profile={placeholderProfile}
             soundEnabled={soundEnabled}
+            ambienceEnabled={ambienceEnabled}
             isStandalone={isStandalone}
             canOneTapInstall={Boolean(deferredPrompt)}
             onToggleSound={handleToggleSound}
+            onToggleAmbience={handleToggleAmbience}
             onOpenProfileModal={() => setShowProfileModal(true)}
             onOpenInstallModal={() => setShowInstallModal(true)}
             onQuickInstall={handleQuickInstall}

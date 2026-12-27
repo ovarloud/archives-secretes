@@ -54,6 +54,72 @@ export interface Suspect {
   statements: Statement[];
 }
 
+export interface ClueHotspot {
+  x: number;
+  y: number;
+  label: string;
+  icon?: 'flask' | 'doc' | 'tape' | 'cam' | 'map' | 'lens' | 'gear' | 'key';
+}
+
+export type ClueMedia =
+  | {
+      kind: 'audio';
+      durationLabel: string;
+      style: 'cassette' | 'dictaphone' | 'voice';
+      transcript: { time: string; speaker: string; line: string }[];
+      synthEffect?: 'static_cutoff' | 'hum_50hz' | 'chime';
+    }
+  | {
+      kind: 'video';
+      variant:
+        | 'timeline-map'
+        | 'moon-phase'
+        | 'city-spread'
+        | 'emf-pulse'
+        | 'cctv-roof'
+        | 'aquifer-plume'
+        | 'cctv-hall'
+        | 'cctv-vault'
+        | 'gresham-chart';
+      title: string;
+      timestampLabel: string;
+      caption: string;
+      frames: { time: string; label: string; highlight?: boolean }[];
+    }
+  | {
+      kind: 'lab';
+      variant:
+        | 'ph-reactant'
+        | 'clock-delay'
+        | 'ph-lead'
+        | 'faraday'
+        | 'caesar-wheel'
+        | 'darcy-soil'
+        | 'uv-lamp'
+        | 'pascal-column'
+        | 'archimedes';
+      instruction: string;
+      successBanner: string;
+    };
+
+export interface CluedoRoom {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  isCrimeScene?: boolean;
+  note?: string;
+}
+
+export interface SuspectRoomPlacement {
+  suspectId: string;
+  roomId: string;
+  timeNote: string;
+  suspicious?: boolean;
+}
+
 export interface Clue {
   id: string;
   code: string;
@@ -66,6 +132,8 @@ export interface Clue {
   scientificTag: string;
   relatedSuspectIds: string[];
   unlockedByContradictionId?: string;
+  hotspot?: ClueHotspot;
+  media?: ClueMedia;
 }
 
 export interface Contradiction {
@@ -125,6 +193,14 @@ export interface CaseFile {
   location: string;
   discipline: string;
   estimatedMinutes: number;
+  sceneImagePath: string;
+  sceneMoodLine: string;
+  floorPlan: {
+    title: string;
+    timeLabel: string;
+    rooms: CluedoRoom[];
+    placements: SuspectRoomPlacement[];
+  };
   briefing: string[];
   sceneSummary: string;
   suspects: Suspect[];
@@ -142,6 +218,11 @@ export interface CaseFile {
   factSheet: HistoricalFactSheet;
   wrongClueNudge?: string;
 }
+
+export type BaseCaseFile = Omit<
+  CaseFile,
+  'sceneImagePath' | 'sceneMoodLine' | 'floorPlan'
+>;
 
 export interface UniverseMeta {
   id: UniverseId;
@@ -167,6 +248,7 @@ export interface CaseProgress {
   caseId: string;
   startedAt: number;
   solvedAt?: number;
+  discoveredClueIds: string[];
   readClueIds: string[];
   pinnedClueIds: string[];
   foundContradictionIds: string[];

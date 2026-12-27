@@ -113,3 +113,55 @@ export function playStampSolved(): void {
   playTone(ctx, 587.33, 0.38, 0.48, 'sine', 0.075);
   playTone(ctx, 783.99, 0.48, 0.62, 'sine', 0.07);
 }
+
+export function playDiscoverClue(): void {
+  if (!isSoundEnabled()) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  playTone(ctx, 523.25, 0, 0.16, 'sine', 0.06);
+  playTone(ctx, 659.25, 0.07, 0.2, 'sine', 0.06);
+  playTone(ctx, 783.99, 0.14, 0.3, 'triangle', 0.055);
+}
+
+export function playWaxCrack(): void {
+  if (!isSoundEnabled()) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  playTone(ctx, 260, 0, 0.08, 'triangle', 0.09, 90);
+  playTone(ctx, 110, 0.03, 0.18, 'sine', 0.1, 42);
+  playTone(ctx, 587.33, 0.14, 0.4, 'sine', 0.045);
+}
+
+export function playHumTone(hz: 50 | 60, durationSec = 1.6): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  // Fundamental + subtle 2nd harmonic so phone speakers make 50 vs 60 Hz clearly audible
+  playTone(ctx, hz, 0, durationSec, 'sine', 0.09);
+  playTone(ctx, hz * 2, 0, durationSec, 'triangle', 0.05);
+  playTone(ctx, hz * 3, 0, durationSec, 'sine', 0.02);
+}
+
+export function playRadioStaticBurst(durationSec = 0.5): void {
+  if (!isSoundEnabled()) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  const length = Math.floor(ctx.sampleRate * durationSec);
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i += 1) {
+    data[i] = (Math.random() * 2 - 1) * 0.4;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(1400, ctx.currentTime);
+  bp.Q.setValueAtTime(1.2, ctx.currentTime);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.08, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + durationSec);
+  src.connect(bp);
+  bp.connect(gain);
+  gain.connect(ctx.destination);
+  src.start();
+}
